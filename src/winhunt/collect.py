@@ -18,6 +18,7 @@ CHANNELS = (
     "Security",
     "System",
     "Microsoft-Windows-PowerShell/Operational",
+    "PowerShellCore/Operational",
     "Microsoft-Windows-Windows Defender/Operational",
     "Microsoft-Windows-Sysmon/Operational",
 )
@@ -26,6 +27,7 @@ IDS = {
     "Security": (1102, 4624, 4625, 4688, 4698, 4720, 4728, 4732, 4756),
     "System": (104, 7045),
     "Microsoft-Windows-PowerShell/Operational": (4104,),
+    "PowerShellCore/Operational": (4104,),
     "Microsoft-Windows-Windows Defender/Operational": (5001, 5007, 5010, 5012),
     "Microsoft-Windows-Sysmon/Operational": (1, 10),
 }

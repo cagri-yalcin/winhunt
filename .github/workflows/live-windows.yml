@@ -21,11 +21,20 @@ jobs:
       - name: Simulate attacker activity (harmless)
         shell: pwsh
         run: |
-          $pw = "Wh-" + [guid]::NewGuid().ToString("N").Substring(0, 16) + "!a1"
-          net user winhunt_test $pw /add
-          net localgroup Administrators winhunt_test /add
-          # PowerShell logs suspicious-looking script blocks (event 4104) even without extra configuration
-          powershell.exe -NoProfile -Command "`$b = [Convert]::FromBase64String('V3JpdGUtT3V0cHV0IGhp'); Invoke-Expression ([Text.Encoding]::UTF8.GetString(`$b))"
+          # 1) a throw-away local administrator (Security 4720 + 4732)
+          $pw = ConvertTo-SecureString ("Wh-" + [guid]::NewGuid().ToString("N").Substring(0, 12) + "!a1") -AsPlainText -Force
+          New-LocalUser -Name winhunt_test -Password $pw -NoPasswordExpiration | Out-Null
+          Add-LocalGroupMember -Group Administrators -Member winhunt_test
+          # 2) a script block that looks like an in-memory loader. Windows PowerShell logs such
+          #    blocks automatically as warning 4104 (Add-Type + DllImport trigger it). Nothing harmful runs.
+          $script = @'
+          $sig = '[DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();'
+          Add-Type -MemberDefinition $sig -Name WinHuntTest -Namespace WinHuntCI
+          $b = [Convert]::FromBase64String('V3JpdGUtT3V0cHV0ICJoaSI=')
+          Invoke-Expression ([Text.Encoding]::UTF8.GetString($b))
+          '@
+          Set-Content -Path "$env:RUNNER_TEMP\wh.ps1" -Value $script
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:RUNNER_TEMP\wh.ps1"
       - name: Run WinHunt on this machine's logs
         run: python -m winhunt --live --days 1 --out out
       - name: Check what was detected
@@ -35,10 +44,11 @@ jobs:
           $r.findings | ForEach-Object { "{0} {1} - {2}" -f $_.rule, $_.severity, $_.summary }
           $rules = $r.findings.rule
           if ($rules -notcontains "WH-005") { throw "new local admin (WH-005) was not detected" }
-          if ($rules -notcontains "WH-006") { Write-Warning "script block (WH-006) not detected - see report" }
+          if ($rules -notcontains "WH-006") { throw "suspicious PowerShell (WH-006) was not detected" }
       - name: Clean up
         if: always()
-        run: net user winhunt_test /delete
+        shell: pwsh
+        run: Remove-LocalUser -Name winhunt_test -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         if: always()
         with:

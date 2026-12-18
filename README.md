@@ -114,7 +114,7 @@ fails if the new admin is not detected. The report is attached to each run.
 
 ## Tests
 
-35 tests (95% coverage) on Linux and Windows: parser edge cases (no root element, UTF-16 exports, DTD/XXE
+36 tests (95% coverage) on Linux and Windows: parser edge cases (no root element, UTF-16 exports, DTD/XXE
 refusal, malformed XML), true positive **and** false-positive cases for every rule, HTML escaping of
 attacker-controlled script blocks, and the live collector with a fake `wevtutil` (it must only ever query).
 

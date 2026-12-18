@@ -200,6 +200,8 @@ PS_BAD = [
     (re.compile(r"(?i)(AmsiUtils|amsiInitFailed|AmsiScanBuffer)"), "tampers with AMSI (anti-malware scanning)"),
     (re.compile(r"(?i)(-w(indowstyle)?\s+h(idden)?\b)"), "hides its window"),
     (re.compile(r"(?i)(-nop\b|-noprofile\b).*(-ep\b|-exec|bypass)"), "bypasses the execution policy"),
+    (re.compile(r"(?i)(VirtualAlloc|WriteProcessMemory|CreateRemoteThread|DllImport)"),
+     "calls native Windows APIs from PowerShell (in-memory loader pattern)"),
     (re.compile(r"(?i)(Add-MpPreference\s+-ExclusionPath|Set-MpPreference\s+-DisableRealtimeMonitoring)"),
      "weakens Microsoft Defender"),
 ]

@@ -111,6 +111,7 @@ def test_admin_group_add_is_high_other_group_medium():
     ("[System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a)); iex $s", True),
     ("[Ref].Assembly.GetType('System.Management.Automation.AmsiUtils')", True),
     ("Add-MpPreference -ExclusionPath C:\\Temp", True),
+    ("Add-Type -MemberDefinition '[DllImport(\"kernel32.dll\")] ...'; IEX $code", True),
     ("Get-ChildItem C:\\Users | Sort-Object Length", False),
     ("Invoke-WebRequest https://example.com/update.json", False),  # one weak signal alone is not enough
 ])
@@ -225,7 +226,7 @@ def test_collect_reports_denied_channels():
 
     events, status = collect(1, runner=fake)
     assert "Administrator" in status["Security"] and "not present" in status["Microsoft-Windows-Sysmon/Operational"]
-    assert status["System"].startswith("ok") and len(events) == 3
+    assert status["System"].startswith("ok") and len(events) == 4
     assert all(c[1] == "qe" for c in calls)  # only ever queries, never clears or exports
 
 
