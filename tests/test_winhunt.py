@@ -99,6 +99,19 @@ def test_log_cleared_security_and_system():
     assert ids(ev(104, 0, provider="SomethingElse")) == []
 
 
+def test_local_group_member_sid_is_resolved_and_none_group_ignored():
+    # Exactly what a real Windows VM logged for New-LocalUser + Add-LocalGroupMember
+    xml = (ev(4720, 0, {"TargetUserName": "winhunt_test", "TargetSid": "S-1-5-21-1-2-3-1001",
+                        "SubjectUserName": "runneradmin"})
+           + ev(4728, 0, {"TargetUserName": "None", "MemberName": "-", "MemberSid": "S-1-5-21-1-2-3-1001"})
+           + ev(4732, 1, {"TargetUserName": "Administrators", "MemberName": "-",
+                          "MemberSid": "S-1-5-21-1-2-3-1001", "SubjectUserName": "runneradmin"}))
+    findings = run_rules(parse_text(xml))
+    summaries = [f.summary for f in findings]
+    assert len(findings) == 2 and not any("'None'" in s for s in summaries)
+    assert "'winhunt_test' added to group 'Administrators' by 'runneradmin'" in summaries
+
+
 def test_admin_group_add_is_high_other_group_medium():
     f = run_rules(parse_text(ev(4732, 0, {"TargetUserName": "Administrators", "MemberName": "x"})))
     assert f[0].level == "high"

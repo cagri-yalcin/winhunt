@@ -110,11 +110,31 @@ Try it without Windows: `winhunt examples/attack-scenario.xml --out report`
 The [**live-windows** workflow](https://github.com/cagri-yalcin/winhunt/actions/workflows/live-windows.yml)
 runs on a fresh GitHub Windows Server VM on every push: it creates a throw-away local administrator and runs a
 suspicious-looking (harmless) PowerShell command, then runs `winhunt --live` against the VM's own logs and
-fails if the new admin is not detected. The report is attached to each run.
+fails if either is not detected. The report is attached to each run. Real output:
+
+```text
+winhunt 0.1.0 - 844 events from 2026-12-18T20:17 to 2026-12-18T20:20 UTC - hosts: runnervm8z2it
+[collect] Security: ok (586 events)
+[collect] System: ok (3 events)
+[collect] Microsoft-Windows-PowerShell/Operational: ok (1 events)
+[collect] PowerShellCore/Operational: ok (236 events)
+[collect] Microsoft-Windows-Windows Defender/Operational: ok (18 events)
+[collect] Microsoft-Windows-Sysmon/Operational: skipped: channel not present on this machine
+
+[HIGH] WH-006  PowerShell decodes Base64 at run time, runs a string as code (Invoke-Expression),
+               calls native Windows APIs from PowerShell (in-memory loader pattern)
+[HIGH] WH-005  'winhunt_test' added to group 'Administrators' by 'runneradmin'
+[MED ] WH-005  Account 'winhunt_test' created by 'runneradmin'
+```
+
+The first real run found two things the synthetic tests had missed, both now fixed and covered by a test:
+local group changes log the new member only as a SID (`MemberName` is `-`), so WinHunt now resolves the SID from
+the account-creation event; and Windows puts every new local user into the built-in `None` group, which is
+noise, not a signal.
 
 ## Tests
 
-36 tests (95% coverage) on Linux and Windows: parser edge cases (no root element, UTF-16 exports, DTD/XXE
+37 tests (95% coverage) on Linux and Windows: parser edge cases (no root element, UTF-16 exports, DTD/XXE
 refusal, malformed XML), true positive **and** false-positive cases for every rule, HTML escaping of
 attacker-controlled script blocks, and the live collector with a fake `wevtutil` (it must only ever query).
 

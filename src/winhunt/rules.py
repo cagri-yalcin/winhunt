@@ -173,6 +173,9 @@ PRIVILEGED_GROUPS = ("administrators", "domain admins", "enterprise admins", "sc
                      "remote desktop users", "backup operators", "account operators", "yöneticiler")
 
 
+DEFAULT_GROUPS = ("none", "hiçbiri", "users", "kullanıcılar", "domain users")
+
+
 @rule(id="WH-005", title="New account or privileged group membership", severity="medium", mitre="T1136.001 / T1098",
       needs="Security log, 'Audit User Account Management' and 'Audit Security Group Management'",
       advice="Confirm the change was planned. An unexpected new administrator is one of the strongest signs "
@@ -182,9 +185,21 @@ def accounts(events, info):
     for e in _of(events, 4720):
         out.append(Finding(info, f"Account '{e.get('TargetUserName')}' created by '{e.get('SubjectUserName')}'",
                            [e]))
+    # Local (SAM) group changes log MemberName as "-" and only give the SID; resolve
+    # it from other events in the same logs where possible (found on a real Windows VM).
+    sid_names = {}
+    for e in _of(events, 4720, 4624):
+        sid = e.get("TargetSid") or e.get("TargetUserSid")
+        if sid and e.get("TargetUserName"):
+            sid_names[sid] = e.get("TargetUserName")
     for e in _of(events, 4728, 4732, 4756):
         group = e.get("TargetUserName")
-        member = e.get("MemberName") or e.get("MemberSid")
+        if group.lower() in DEFAULT_GROUPS:
+            continue  # every new local user is put in the built-in "None" group - not a signal
+        member = e.get("MemberName", "-")
+        if member == "-":
+            sid = e.get("MemberSid")
+            member = sid_names.get(sid, sid or "?")
         sev = "high" if group.lower() in PRIVILEGED_GROUPS else "medium"
         out.append(Finding(info, f"'{member}' added to group '{group}' by '{e.get('SubjectUserName')}'", [e],
                            severity=sev))
