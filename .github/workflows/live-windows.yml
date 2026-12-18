@@ -1,0 +1,46 @@
+name: live-windows
+
+# Real Windows, real logs: on a fresh GitHub Windows VM this job performs a
+# few harmless "attacker-like" actions (a throw-away local admin account and
+# a suspicious-looking PowerShell script block), then runs WinHunt --live
+# against the machine's own event logs and checks that it noticed them.
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  live:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e .
+      - name: Simulate attacker activity (harmless)
+        shell: pwsh
+        run: |
+          $pw = "Wh-" + [guid]::NewGuid().ToString("N").Substring(0, 16) + "!a1"
+          net user winhunt_test $pw /add
+          net localgroup Administrators winhunt_test /add
+          # PowerShell logs suspicious-looking script blocks (event 4104) even without extra configuration
+          powershell.exe -NoProfile -Command "`$b = [Convert]::FromBase64String('V3JpdGUtT3V0cHV0IGhp'); Invoke-Expression ([Text.Encoding]::UTF8.GetString(`$b))"
+      - name: Run WinHunt on this machine's logs
+        run: python -m winhunt --live --days 1 --out out
+      - name: Check what was detected
+        shell: pwsh
+        run: |
+          $r = Get-Content out/report.json | ConvertFrom-Json
+          $r.findings | ForEach-Object { "{0} {1} - {2}" -f $_.rule, $_.severity, $_.summary }
+          $rules = $r.findings.rule
+          if ($rules -notcontains "WH-005") { throw "new local admin (WH-005) was not detected" }
+          if ($rules -notcontains "WH-006") { Write-Warning "script block (WH-006) not detected - see report" }
+      - name: Clean up
+        if: always()
+        run: net user winhunt_test /delete
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winhunt-live-report
+          path: out
