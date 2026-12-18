@@ -23,7 +23,7 @@ jobs:
         run: |
           # 1) a throw-away local administrator (Security 4720 + 4732)
           $pw = ConvertTo-SecureString ("Wh-" + [guid]::NewGuid().ToString("N").Substring(0, 12) + "!a1") -AsPlainText -Force
-          New-LocalUser -Name winhunt_test -Password $pw -NoPasswordExpiration | Out-Null
+          New-LocalUser -Name winhunt_test -Password $pw -PasswordNeverExpires | Out-Null
           Add-LocalGroupMember -Group Administrators -Member winhunt_test
           # 2) a script block that looks like an in-memory loader. Windows PowerShell logs such
           #    blocks automatically as warning 4104 (Add-Type + DllImport trigger it). Nothing harmful runs.
