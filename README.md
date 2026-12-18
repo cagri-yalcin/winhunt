@@ -41,6 +41,8 @@ The example is a synthetic intrusion story (password spraying → brute force �
 Defender off → download cradle → malicious service → LSASS dump → log wipe), mixed with normal noise such as a
 user mistyping their own password once. WinHunt flags the attack and ignores the noise.
 
+<p align="center"><img src="docs/assets/report.png" alt="WinHunt HTML report" width="85%"></p>
+
 ## Why
 
 [LogSentry](https://github.com/cagri-yalcin/logsentry) hunts attacks in Linux server logs. Most office
